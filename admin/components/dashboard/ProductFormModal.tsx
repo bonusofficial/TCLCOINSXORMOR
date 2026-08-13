@@ -712,6 +712,12 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
     0,
     Number(agentPrice) - Number(discountAmount)
   );
+  const handleVipPriceChange = (value: string) => {
+    const nextVipPrice = Math.max(0, Number(value) || 0);
+    const nextAgentPrice = Math.max(0, Number(agentPrice) || 0);
+    const nextDiscount = Math.max(0, nextAgentPrice - nextVipPrice);
+    setDiscountAmount(String(Math.round(nextDiscount * 100) / 100));
+  };
   const availableVipUsers = allUsers.filter((user) => {
     if (
       !user.username ||
@@ -895,15 +901,18 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
                 </label>
                 <input
                   type="number"
+                  inputMode="decimal"
                   min={0}
+                  max={Math.max(0, Number(agentPrice) || 0)}
                   step="0.01"
                   value={calculatedVipPrice}
-                  readOnly
-                  className={`${inputCls} cursor-not-allowed bg-amber-500/5 text-amber-500`}
-                  aria-label="ราคา VIP ที่คำนวณอัตโนมัติ"
+                  onFocus={(event) => event.currentTarget.select()}
+                  onChange={(event) => handleVipPriceChange(event.target.value)}
+                  className={`${inputCls} bg-amber-500/5 text-amber-500`}
+                  aria-label="ราคา VIP"
                 />
                 <p className="mt-1 text-[9.5px] font-bold text-brand-ink-soft">
-                  คำนวณจากราคาตัวแทนลบส่วนลด VIP
+                  แก้ราคาได้โดยตรง ระบบจะคำนวณส่วนลด VIP ให้อัตโนมัติ
                 </p>
               </div>
               <div>
