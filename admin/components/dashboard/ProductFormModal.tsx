@@ -272,6 +272,8 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [allUsers, setAllUsers] = useState<DiscountUserOption[]>([]);
   const [discountAmount, setDiscountAmount] = useState("0");
+  // ราคา VIP เป็นช่องของตัวเอง — ไม่วิ่งตามราคาตัวแทน (DB เก็บเป็นส่วนลด จึงคำนวณผลต่างให้ตอนบันทึก)
+  const [vipPrice, setVipPrice] = useState("0");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -396,6 +398,16 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
       );
       setSelectedUsernames(safeUsers);
       setDiscountAmount(String(initial.discountAmount));
+      setVipPrice(
+        String(
+          Math.max(
+            0,
+            Math.round(
+              (Number(initial.agentPrice) - Number(initial.discountAmount)) * 100
+            ) / 100
+          )
+        )
+      );
       setNote(initial.note ?? "");
     } else {
       setImage("");
@@ -411,6 +423,7 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
       setSaleSchedules([defaultSaleSchedule()]);
       setSelectedUsernames([]);
       setDiscountAmount("0");
+      setVipPrice("0");
       setNote("");
     }
   }, [open, initial]);
@@ -564,8 +577,13 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
       toast.warning("ต้องกำหนดวันเปิดรับจองอย่างน้อย 1 วัน");
       return;
     }
-    if (Number(discountAmount) > Number(agentPrice)) {
-      toast.warning("ส่วนลด VIP ต้องไม่เกินราคา Agent");
+    if (Number(vipPrice) > Number(agentPrice)) {
+      toast.warning("ราคา VIP ต้องไม่เกินราคาตัวแทน");
+      return;
+    }
+    // กัน VIP หลุดเป็น 0 บาท เพราะลืมกรอกช่องราคา VIP
+    if (Number(agentPrice) > 0 && Number(vipPrice) <= 0) {
+      toast.warning("กรุณาระบุราคา VIP");
       return;
     }
     const seenDates = new Set<string>();
@@ -671,7 +689,7 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
           selectedUsernames,
           allUsers
         ),
-        discountAmount: Number(discountAmount) || 0,
+        discountAmount: vipDiscountAmount,
         note: note.trim() || null,
       };
 
@@ -708,15 +726,32 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
   // คำนวณกำไร
   const calculatedProfitGeneral = Math.max(0, Number(price) - Number(cost));
   const calculatedProfitAgent = Math.max(0, Number(agentPrice) - Number(cost));
-  const calculatedVipPrice = Math.max(
+  /**
+   * ราคาตัวแทน / ราคา VIP กรอกแยกของใครของมัน — แก้ช่องหนึ่งไม่ดึงอีกช่องตาม
+   * ฐานข้อมูลเก็บเป็น "ส่วนลด VIP" จึงคำนวณส่วนลดจากผลต่างของสองช่องให้อัตโนมัติ
+   */
+  const roundBaht = (value: number) => Math.round(value * 100) / 100;
+  const vipDiscountAmount = Math.max(
     0,
-    Number(agentPrice) - Number(discountAmount)
+    roundBaht(Number(agentPrice) - Number(vipPrice))
   );
+  const handleAgentPriceChange = (value: string) => {
+    setAgentPrice(value);
+    setDiscountAmount(
+      String(Math.max(0, roundBaht(Number(value) - Number(vipPrice))))
+    );
+  };
   const handleVipPriceChange = (value: string) => {
-    const nextVipPrice = Math.max(0, Number(value) || 0);
-    const nextAgentPrice = Math.max(0, Number(agentPrice) || 0);
-    const nextDiscount = Math.max(0, nextAgentPrice - nextVipPrice);
-    setDiscountAmount(String(Math.round(nextDiscount * 100) / 100));
+    setVipPrice(value);
+    setDiscountAmount(
+      String(Math.max(0, roundBaht(Number(agentPrice) - Number(value))))
+    );
+  };
+  const handleDiscountAmountChange = (value: string) => {
+    setDiscountAmount(value);
+    setVipPrice(
+      String(Math.max(0, roundBaht(Number(agentPrice) - Number(value))))
+    );
   };
   const availableVipUsers = allUsers.filter((user) => {
     if (
@@ -890,7 +925,7 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
                   min={0}
                   step="0.01"
                   value={agentPrice}
-                  onChange={(e) => setAgentPrice(e.target.value)}
+                  onChange={(e) => handleAgentPriceChange(e.target.value)}
                   className={inputCls}
                 />
               </div>
@@ -903,16 +938,15 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
                   type="number"
                   inputMode="decimal"
                   min={0}
-                  max={Math.max(0, Number(agentPrice) || 0)}
                   step="0.01"
-                  value={calculatedVipPrice}
+                  value={vipPrice}
                   onFocus={(event) => event.currentTarget.select()}
                   onChange={(event) => handleVipPriceChange(event.target.value)}
                   className={`${inputCls} bg-amber-500/5 text-amber-500`}
                   aria-label="ราคา VIP"
                 />
                 <p className="mt-1 text-[9.5px] font-bold text-brand-ink-soft">
-                  แก้ราคาได้โดยตรง ระบบจะคำนวณส่วนลด VIP ให้อัตโนมัติ
+                  กรอกแยกจากราคาตัวแทน — ระบบจะคำนวณส่วนลด VIP ให้เอง
                 </p>
               </div>
               <div>
@@ -1476,15 +1510,15 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
                 min={0}
                 step="0.01"
                 value={discountAmount}
-                onChange={(e) => setDiscountAmount(e.target.value)}
+                onChange={(e) => handleDiscountAmountChange(e.target.value)}
                 className={inputCls}
               />
               <div className="mt-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs font-bold text-brand-ink-soft">
                 ราคา VIP = ราคาตัวแทน ฿
                 {Number(agentPrice).toLocaleString()} − ส่วนลด ฿
-                {Number(discountAmount).toLocaleString()} ={" "}
+                {vipDiscountAmount.toLocaleString()} ={" "}
                 <b className="text-amber-500">
-                  ฿{calculatedVipPrice.toLocaleString()}
+                  ฿{Number(vipPrice).toLocaleString()}
                 </b>
               </div>
             </div>
