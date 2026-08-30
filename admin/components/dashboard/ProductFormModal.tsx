@@ -726,6 +726,7 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
   // คำนวณกำไร
   const calculatedProfitGeneral = Math.max(0, Number(price) - Number(cost));
   const calculatedProfitAgent = Math.max(0, Number(agentPrice) - Number(cost));
+  const calculatedProfitVip = Math.max(0, Number(vipPrice) - Number(cost));
   /**
    * ราคาตัวแทน / ราคา VIP กรอกแยกของใครของมัน — แก้ช่องหนึ่งไม่ดึงอีกช่องตาม
    * ฐานข้อมูลเก็บเป็น "ส่วนลด VIP" จึงคำนวณส่วนลดจากผลต่างของสองช่องให้อัตโนมัติ
@@ -968,7 +969,7 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
 
             {/* อัตราคำนวณกำไร */}
             {(!isNaN(Number(price)) && !isNaN(Number(cost)) && Number(price) > 0) && (
-              <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-brand-green-50/50 border border-brand-green-100/60 text-[11px] font-bold text-brand-ink-soft select-none">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 p-3 rounded-2xl bg-brand-green-50/50 border border-brand-green-100/60 text-[11px] font-bold text-brand-ink-soft select-none">
                 <div className="flex items-center gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-full bg-brand-green" />
                   <span>กำไรขายทั่วไป: <b className="text-brand-green text-xs">{calculatedProfitGeneral.toLocaleString()} บาท</b></span>
@@ -977,6 +978,12 @@ export function ProductFormModal({ open, initial, onClose, onSaved }: Props) {
                   <div className="flex items-center gap-1.5">
                     <div className="w-2.5 h-2.5 rounded-full bg-brand-gold-deep" />
                     <span>กำไรตัวแทน: <b className="text-brand-gold-deep text-xs">{calculatedProfitAgent.toLocaleString()} บาท</b></span>
+                  </div>
+                )}
+                {(!isNaN(Number(vipPrice)) && Number(vipPrice) > 0) && (
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                    <span>กำไร VIP: <b className="text-amber-500 text-xs">{calculatedProfitVip.toLocaleString()} บาท</b></span>
                   </div>
                 )}
               </div>
