@@ -1398,6 +1398,23 @@ const editLabelCls =
 const editInputCls =
   "w-full rounded-xl border border-brand-green-100 bg-brand-paper py-2.5 px-3.5 text-sm font-semibold outline-none focus:border-brand-green focus:ring-4 focus:ring-brand-green/20 text-brand-ink placeholder:text-brand-ink-soft/60 disabled:bg-brand-paper/60 disabled:text-brand-ink-soft disabled:cursor-not-allowed";
 
+/**
+ * แปลง error จาก Eden เป็นข้อความสำหรับ toast
+ * - ข้อความ error ที่กำหนดเองใน schema (เช่น เบอร์โทร) มาเป็น string ล้วน
+ * - validation error ปกติบน production ของ Elysia ไม่มี message มาให้ (มีแค่ type/on/found)
+ */
+function saveErrorDescription(status: number, value: unknown): string {
+  if (typeof value === "string" && value.trim()) return value;
+  if (value && typeof value === "object") {
+    const v = value as { message?: unknown; type?: unknown };
+    if (typeof v.message === "string" && v.message.trim()) return v.message;
+    if (v.type === "validation") {
+      return "ข้อมูลบางช่องไม่ถูกต้องหรือยาวเกินกำหนด กรุณาตรวจสอบอีกครั้ง";
+    }
+  }
+  return `เกิดข้อผิดพลาด (HTTP ${status})`;
+}
+
 function UserEditModal({
   user,
   onClose,
@@ -1456,6 +1473,14 @@ function UserEditModal({
       toast.warning("รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก");
       return;
     }
+    if (shopName.trim().length > 1000) {
+      toast.warning("ชื่อร้านต้องไม่เกิน 1000 ตัวอักษร");
+      return;
+    }
+    if (lineId.trim().length > 1000) {
+      toast.warning("ไอดีไลน์ต้องไม่เกิน 1000 ตัวอักษร");
+      return;
+    }
 
     setSaving(true);
     const tId = toast.loading("กำลังบันทึก...");
@@ -1480,8 +1505,10 @@ function UserEditModal({
           lineId: lineId.trim() || null,
         });
       if (error) {
-        const value = error.value as { message?: string } | undefined;
-        toast.error("บันทึกไม่สำเร็จ", { id: tId, description: value?.message });
+        toast.error("บันทึกไม่สำเร็จ", {
+          id: tId,
+          description: saveErrorDescription(error.status, error.value),
+        });
         return;
       }
       toast.success(data.message ?? "อัปเดตแล้ว", { id: tId });
@@ -1586,7 +1613,7 @@ function UserEditModal({
               <input
                 value={shopName}
                 onChange={(e) => setShopName(e.target.value)}
-                maxLength={200}
+                maxLength={1000}
                 placeholder="ไม่มีข้อมูลร้าน"
                 className={editInputCls}
               />
@@ -1599,7 +1626,7 @@ function UserEditModal({
               <input
                 value={lineId}
                 onChange={(e) => setLineId(e.target.value)}
-                maxLength={100}
+                maxLength={1000}
                 placeholder="ไม่มีไลน์เติมเงิน"
                 className={editInputCls}
               />

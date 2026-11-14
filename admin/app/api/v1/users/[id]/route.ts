@@ -63,8 +63,10 @@ const UserUpdateBody = t.Object({
       t.Literal("admin"),
     ])
   ),
-  shopName: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
-  lineId: t.Optional(t.Union([t.String({ maxLength: 100 }), t.Null()])),
+  // คอลัมน์ shopName/lineId เป็น TEXT และฝั่งลูกค้าไม่จำกัดความยาว (บางคนใส่ไลน์หลายไอดีคั่นด้วย ,)
+  // ถ้าจำกัดสั้นกว่านี้ แอดมินจะบันทึกผู้ใช้คนนั้นไม่ได้เลย รวมถึงการเปลี่ยน role
+  shopName: t.Optional(t.Union([t.String({ maxLength: 1000 }), t.Null()])),
+  lineId: t.Optional(t.Union([t.String({ maxLength: 1000 }), t.Null()])),
 });
 
 function shape(u: {
